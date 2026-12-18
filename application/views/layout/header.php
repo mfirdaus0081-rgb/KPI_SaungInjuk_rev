@@ -5,6 +5,26 @@ $role_user = $role;
 $success = isset($flash_success) ? $flash_success : $this->session->flashdata('success');
 $error = isset($flash_error) ? $flash_error : $this->session->flashdata('error');
 $info = isset($flash_info) ? $flash_info : $this->session->flashdata('info');
+$judul_halaman = trim(str_replace(' - KPI Saung Injuk', '', $judul));
+$nama_rumah_makan = (string) pengaturan_nilai('nama_rumah_makan', 'Rumah Makan Saung Injuk');
+$nama_cabang = (string) pengaturan_nilai('nama_cabang', 'Bojongsari');
+
+$menu_utama = array(
+	array('label' => 'Dashboard', 'url' => site_url('dashboard'), 'segmen' => 'dashboard', 'ikon' => 'dashboard'),
+);
+if ($role_user === 'kepala_cabang') {
+	$menu_utama[] = array('label' => 'Input Realisasi', 'url' => site_url('realisasi'), 'segmen' => 'realisasi', 'ikon' => 'realisasi');
+	$menu_utama[] = array('label' => 'Rekap Penilaian', 'url' => site_url('penilaian'), 'segmen' => 'penilaian', 'ikon' => 'penilaian');
+} elseif ($role_user === 'pemilik') {
+	$menu_utama[] = array('label' => 'Rekap Penilaian', 'url' => site_url('penilaian'), 'segmen' => 'penilaian', 'ikon' => 'penilaian');
+	$menu_utama[] = array('label' => 'Pengesahan', 'url' => site_url('pengesahan'), 'segmen' => 'pengesahan', 'ikon' => 'pengesahan');
+} elseif ($role_user === 'admin') {
+	$menu_utama[] = array('label' => 'Rekap Penilaian', 'url' => site_url('penilaian'), 'segmen' => 'penilaian', 'ikon' => 'penilaian');
+	$menu_utama[] = array('label' => 'Kelola Karyawan', 'url' => site_url('karyawan'), 'segmen' => 'karyawan', 'ikon' => 'karyawan');
+	$menu_utama[] = array('label' => 'Pengaturan', 'url' => site_url('pengaturan'), 'segmen' => 'pengaturan', 'ikon' => 'settings');
+} elseif ($role_user === 'karyawan') {
+	$menu_utama[] = array('label' => 'Nilai Saya', 'url' => site_url('penilaian/detail/' . (int) $user['karyawan_id']), 'segmen' => 'penilaian', 'ikon' => 'nilai');
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -12,77 +32,121 @@ $info = isset($flash_info) ? $flash_info : $this->session->flashdata('info');
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title><?= html_escape($judul) ?></title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 	<script src="https://cdn.tailwindcss.com/3.4.16"></script>
 	<script>
 		tailwind.config = {
 			theme: {
 				extend: {
 					colors: {
-						brand: { 50:'#ecfdf5', 100:'#d1fae5', 500:'#10b981', 700:'#047857', 800:'#065f46', 900:'#064e3b' }
+						primary: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#4f6ef7', 600: '#3d5af0', 700: '#2f46c9' }
+					},
+					fontFamily: {
+						sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif']
 					}
 				}
 			}
 		};
 	</script>
-	<style>
-		body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
-		[aria-current="page"] { background: rgba(255,255,255,.16); }
-		.table-sticky th { position: sticky; top: 0; z-index: 10; }
-		@media (max-width: 640px) {
-			.table-mobile thead { display: none; }
-			.table-mobile tr { display: block; border-bottom: 1px solid #e2e8f0; padding: .75rem 0; }
-			.table-mobile td { display: flex; justify-content: space-between; gap: 1rem; border: 0; padding: .25rem .75rem; }
-			.table-mobile td::before { content: attr(data-label); font-weight: 600; color: #475569; }
-		}
-	</style>
+	<link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-800">
-<header class="sticky top-0 z-40 bg-emerald-800 text-white shadow-lg">
-	<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-		<div class="flex h-16 items-center justify-between gap-4">
-			<a href="<?= site_url('dashboard') ?>" class="flex items-center gap-2 font-semibold tracking-tight">
-				<span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-lg">SI</span>
-				<span class="hidden sm:inline">KPI Saung Injuk</span>
-				<span class="sm:hidden">KPI</span>
+<body>
+<div class="app-shell">
+	<aside id="app-sidebar" class="app-sidebar" aria-label="Menu utama">
+		<div class="sidebar-brand">
+			<a href="<?= site_url('dashboard') ?>" class="flex items-center gap-2.5 min-w-0">
+				<span class="brand-mark">SI</span>
+				<span class="brand-text">
+					<span class="brand-name"><?= html_escape($nama_rumah_makan) ?></span>
+					<span class="brand-sub">Cabang <?= html_escape($nama_cabang) ?></span>
+				</span>
 			</a>
-			<button type="button" id="menu-toggle" class="rounded-lg p-2 hover:bg-white/10 md:hidden" aria-label="Buka menu" aria-expanded="false">
-				<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+			<button type="button" class="sidebar-close" data-sidebar-close aria-label="Tutup menu"><?= ikon_svg('close') ?></button>
+		</div>
+
+		<nav class="sidebar-nav">
+			<div class="nav-group">
+				<p class="nav-label">Menu utama</p>
+				<?php foreach ($menu_utama as $item): ?>
+					<a href="<?= $item['url'] ?>" class="nav-link" <?= menu_aktif($item['segmen']) ? 'aria-current="page"' : '' ?>>
+						<?= ikon_svg($item['ikon']) ?>
+						<span><?= html_escape($item['label']) ?></span>
+					</a>
+				<?php endforeach; ?>
+			</div>
+			<div class="nav-group">
+				<p class="nav-label">Lainnya</p>
+				<a href="<?= site_url('ganti-password') ?>" class="nav-link" <?= menu_aktif('ganti-password') ? 'aria-current="page"' : '' ?>>
+					<?= ikon_svg('password') ?>
+					<span>Ganti Password</span>
+				</a>
+			</div>
+		</nav>
+
+		<div class="sidebar-footer">
+			<div class="sidebar-user">
+				<span class="avatar"><?= html_escape(inisial_nama($nama_user)) ?></span>
+				<span class="sidebar-user-text">
+					<span class="sidebar-user-name"><?= html_escape($nama_user) ?></span>
+					<span class="sidebar-user-role"><?= html_escape(role_label($role_user)) ?></span>
+				</span>
+			</div>
+			<?= form_open('logout', array('data-confirm' => 'Keluar dari aplikasi?', 'data-confirm-title' => 'Keluar', 'data-confirm-ok' => 'Ya, keluar')) ?>
+				<button type="submit" class="sidebar-logout">
+					<?= ikon_svg('logout') ?>
+					<span>Keluar</span>
+				</button>
+			<?= form_close() ?>
+		</div>
+	</aside>
+
+	<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+	<div class="app-main">
+		<header class="app-topbar">
+			<button type="button" class="icon-btn" data-sidebar-toggle aria-controls="app-sidebar" aria-expanded="false" aria-label="Buka menu">
+				<?= ikon_svg('menu') ?>
 			</button>
-			<nav id="main-menu" class="hidden absolute left-0 right-0 top-16 border-t border-white/10 bg-emerald-800 px-4 py-3 md:static md:flex md:items-center md:gap-1 md:border-0 md:bg-transparent md:p-0">
-				<a href="<?= site_url('dashboard') ?>" <?= menu_aktif('dashboard') ? 'aria-current="page"' : '' ?> class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10">Dashboard</a>
-				<?php if ($role_user === 'kepala_cabang'): ?>
-					<a href="<?= site_url('realisasi') ?>" <?= menu_aktif('realisasi') ? 'aria-current="page"' : '' ?> class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10">Input Realisasi</a>
-					<a href="<?= site_url('penilaian') ?>" <?= menu_aktif('penilaian') ? 'aria-current="page"' : '' ?> class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10">Rekap Penilaian</a>
-				<?php elseif ($role_user === 'pemilik'): ?>
-					<a href="<?= site_url('penilaian') ?>" <?= menu_aktif('penilaian') ? 'aria-current="page"' : '' ?> class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10">Rekap Penilaian</a>
-					<a href="<?= site_url('pengesahan') ?>" <?= menu_aktif('pengesahan') ? 'aria-current="page"' : '' ?> class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10">Pengesahan</a>
-				<?php elseif ($role_user === 'admin'): ?>
-					<a href="<?= site_url('karyawan') ?>" <?= menu_aktif('karyawan') ? 'aria-current="page"' : '' ?> class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10">Kelola Karyawan</a>
-				<?php elseif ($role_user === 'karyawan'): ?>
-					<a href="<?= site_url('penilaian/detail/' . (int) $user['karyawan_id']) ?>" <?= menu_aktif('penilaian') ? 'aria-current="page"' : '' ?> class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10">Nilai Saya</a>
-				<?php endif; ?>
-				<div class="mt-2 border-t border-white/10 pt-2 md:ml-4 md:mt-0 md:flex md:items-center md:gap-2 md:border-0 md:pt-0">
-					<div class="px-3 py-1 text-xs text-emerald-100 md:text-right">
-						<div class="font-semibold text-white"><?= html_escape($nama_user) ?></div>
-						<div><?= html_escape(role_label($role_user)) ?></div>
+			<div class="topbar-brand">
+				<span class="brand-mark">SI</span>
+				<span class="brand-text">
+					<span class="brand-name"><?= html_escape($nama_rumah_makan) ?></span>
+					<span class="brand-sub">Cabang <?= html_escape($nama_cabang) ?></span>
+				</span>
+			</div>
+			<h1 class="topbar-title"><?= html_escape($judul_halaman) ?></h1>
+
+			<details class="user-menu">
+				<summary aria-label="Menu pengguna">
+					<span class="avatar avatar-sm"><?= html_escape(inisial_nama($nama_user)) ?></span>
+					<?= ikon_svg('chevron-down') ?>
+				</summary>
+				<div class="user-menu-panel">
+					<div class="user-menu-head">
+						<strong><?= html_escape($nama_user) ?></strong>
+						<span><?= html_escape(role_label($role_user)) ?></span>
 					</div>
-					<a href="<?= site_url('ganti-password') ?>" class="block rounded-lg px-3 py-2 text-sm hover:bg-white/10">Ganti Password</a>
-					<?= form_open('logout', array('class' => 'inline', 'onsubmit' => "return confirm('Keluar dari aplikasi?')")) ?>
-						<button type="submit" class="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10 md:w-auto">Keluar</button>
+					<a href="<?= site_url('ganti-password') ?>"><?= ikon_svg('password') ?> Ganti Password</a>
+					<?= form_open('logout', array('data-confirm' => 'Keluar dari aplikasi?', 'data-confirm-title' => 'Keluar', 'data-confirm-ok' => 'Ya, keluar')) ?>
+						<button type="submit"><?= ikon_svg('logout') ?> Keluar</button>
 					<?= form_close() ?>
 				</div>
-			</nav>
-		</div>
-	</div>
-</header>
+			</details>
+		</header>
 
-<main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-	<?php if (!empty($success)): ?>
-		<div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status"><?= html_escape($success) ?></div>
-	<?php endif; ?>
-	<?php if (!empty($error)): ?>
-		<div class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><?= $error ?></div>
-	<?php endif; ?>
-	<?php if (!empty($info)): ?>
-		<div class="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800" role="status"><?= html_escape($info) ?></div>
-	<?php endif; ?>
+		<main class="app-content" id="main-content">
+			<?php if (!empty($success) || !empty($error) || !empty($info)): ?>
+				<div class="alerts">
+					<?php if (!empty($success)): ?>
+						<div class="alert alert-success" role="status"><?= ikon_svg('check') ?><p><?= html_escape($success) ?></p></div>
+					<?php endif; ?>
+					<?php if (!empty($error)): ?>
+						<div class="alert alert-danger" role="alert"><?= ikon_svg('warning') ?><div><?= $error ?></div></div>
+					<?php endif; ?>
+					<?php if (!empty($info)): ?>
+						<div class="alert alert-info" role="status"><?= ikon_svg('info') ?><p><?= html_escape($info) ?></p></div>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>

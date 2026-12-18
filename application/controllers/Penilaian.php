@@ -16,7 +16,7 @@ class Penilaian extends MY_Controller
 
 	public function index()
 	{
-		$this->require_role(array('kepala_cabang', 'pemilik'));
+		$this->require_role(array('kepala_cabang', 'pemilik', 'admin'));
 
 		$periode = $this->input->get('periode');
 		if (!periode_valid($periode)) {
@@ -57,7 +57,7 @@ class Penilaian extends MY_Controller
 
 	public function detail($karyawan_id = 0)
 	{
-		$this->require_role(array('kepala_cabang', 'pemilik', 'karyawan'));
+		$this->require_role(array('kepala_cabang', 'pemilik', 'karyawan', 'admin'));
 		$karyawan_id = (int) $karyawan_id;
 		$karyawan = $this->karyawan_model->get_by_id($karyawan_id);
 		if (!$karyawan) {
@@ -86,7 +86,7 @@ class Penilaian extends MY_Controller
 		$regu = NULL;
 		if (!empty($karyawan['regu_id']) && isset($hasil['regu'][$karyawan['regu_id']])) {
 			$regu = $hasil['regu'][$karyawan['regu_id']];
-			if ($this->role === 'karyawan' && $regu['jumlah_anggota'] < 3) {
+			if ($this->role === 'karyawan' && $regu['jumlah_anggota'] < min_anggota_regu_tampil()) {
 				$regu = NULL;
 			}
 		}
@@ -117,10 +117,10 @@ class Penilaian extends MY_Controller
 
 	public function feedback($karyawan_id = 0)
 	{
+		$this->require_role(array('kepala_cabang', 'karyawan'));
 		if ($this->input->method() !== 'post') {
 			show_error('Metode tidak diizinkan.', 405, 'Metode tidak diizinkan');
 		}
-		$this->require_role(array('kepala_cabang', 'karyawan'));
 
 		$karyawan_id = (int) $karyawan_id;
 		$karyawan = $this->karyawan_model->get_by_id($karyawan_id);

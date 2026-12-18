@@ -15,6 +15,7 @@ class Realisasi extends MY_Controller
 		$this->load->model('Realisasi_model', 'realisasi_model');
 		$this->load->model('Pengesahan_model', 'pengesahan_model');
 		$this->load->model('Log_model', 'log_model');
+		$this->load->model('Periode_model', 'periode_model');
 	}
 
 	public function index()
@@ -67,6 +68,11 @@ class Realisasi extends MY_Controller
 		}
 
 		$periode = substr($tanggal, 0, 7);
+		if ($this->periode_model->is_ditutup($periode)) {
+			$this->session->set_flashdata('error', 'Periode ' . periode_label($periode) . ' sudah ditutup. Minta admin membuka kembali untuk koreksi.');
+			redirect('realisasi?karyawan_id=' . $karyawan_id . '&tanggal=' . rawurlencode($tanggal));
+		}
+
 		$awalBulan = $periode . '-01';
 		$indikator = $this->indikator_model->get_by_jabatan($karyawan['jabatan_id']);
 		$barisSimpan = array();
@@ -221,6 +227,7 @@ class Realisasi extends MY_Controller
 		}
 
 		$pengesahan = $karyawan ? $this->pengesahan_model->get_by_periode_karyawan($periode, $karyawan_id) : NULL;
+		$periode_ditutup = $this->periode_model->is_ditutup($periode);
 
 		$data = array(
 			'judul' => 'Input Realisasi - KPI Saung Injuk',
@@ -229,6 +236,7 @@ class Realisasi extends MY_Controller
 			'karyawan' => $karyawan,
 			'tanggal' => $tanggal,
 			'periode' => $periode,
+			'periode_ditutup' => $periode_ditutup,
 			'indikator' => $indikator,
 			'existing' => $nilaiAda,
 			'pengesahan' => $pengesahan,

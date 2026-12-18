@@ -5,6 +5,10 @@ CREATE DATABASE IF NOT EXISTS kpi_saunginjuk_rev CHARACTER SET utf8mb4 COLLATE u
 USE kpi_saunginjuk_rev;
 
 SET FOREIGN_KEY_CHECKS=0;
+DROP TABLE IF EXISTS riwayat_penugasan;
+DROP TABLE IF EXISTS pengumuman;
+DROP TABLE IF EXISTS periode;
+DROP TABLE IF EXISTS pengaturan;
 DROP TABLE IF EXISTS log_aktivitas;
 DROP TABLE IF EXISTS login_percobaan;
 DROP TABLE IF EXISTS pengesahan;
@@ -35,12 +39,14 @@ CREATE TABLE karyawan (
   jabatan_id INT NOT NULL,
   regu_id INT NULL,
   aktif TINYINT(1) NOT NULL DEFAULT 1,
+  dihapus_pada DATETIME NULL,
   dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_karyawan_jabatan FOREIGN KEY (jabatan_id) REFERENCES jabatan(id),
   CONSTRAINT fk_karyawan_regu FOREIGN KEY (regu_id) REFERENCES regu(id),
   KEY idx_karyawan_jabatan (jabatan_id),
   KEY idx_karyawan_regu (regu_id),
-  KEY idx_karyawan_aktif (aktif)
+  KEY idx_karyawan_aktif (aktif),
+  KEY idx_karyawan_dihapus (dihapus_pada)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- NIK yang pernah dipakai disimpan agar tidak bisa dipakai ulang setelah hapus permanen.
@@ -58,6 +64,7 @@ CREATE TABLE pengguna (
   role ENUM('karyawan','kepala_cabang','pemilik','admin') NOT NULL,
   karyawan_id INT NULL,
   wajib_ganti_password TINYINT(1) NOT NULL DEFAULT 1,
+  aktif TINYINT(1) NOT NULL DEFAULT 1,
   dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_pengguna_karyawan FOREIGN KEY (karyawan_id) REFERENCES karyawan(id) ON DELETE SET NULL,
   UNIQUE KEY uq_pengguna_karyawan (karyawan_id)
@@ -135,10 +142,78 @@ CREATE TABLE log_aktivitas (
   pengguna_id INT NULL,
   aksi VARCHAR(50) NOT NULL,
   detail TEXT NULL,
+  nilai_lama TEXT NULL,
+  nilai_baru TEXT NULL,
   dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_log_pengguna FOREIGN KEY (pengguna_id) REFERENCES pengguna(id) ON DELETE SET NULL,
   KEY idx_log_aksi (aksi, id),
   KEY idx_log_pengguna (pengguna_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE pengaturan (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  kunci VARCHAR(100) NOT NULL,
+  nilai TEXT NOT NULL,
+  diubah_oleh INT NULL,
+  diubah_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_pengaturan_kunci (kunci),
+  KEY idx_pengaturan_pengubah (diubah_oleh),
+  CONSTRAINT fk_pengaturan_pengubah FOREIGN KEY (diubah_oleh) REFERENCES pengguna(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE periode (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  bulan CHAR(7) NOT NULL,
+  status ENUM('dibuka','ditutup') NOT NULL DEFAULT 'dibuka',
+  ditutup_oleh INT NULL,
+  ditutup_pada DATETIME NULL,
+  dibuka_ulang_oleh INT NULL,
+  dibuka_ulang_pada DATETIME NULL,
+  alasan_buka_ulang TEXT NULL,
+  UNIQUE KEY uq_periode_bulan (bulan),
+  KEY idx_periode_status (status),
+  KEY idx_periode_ditutup_oleh (ditutup_oleh),
+  KEY idx_periode_dibuka_ulang_oleh (dibuka_ulang_oleh),
+  CONSTRAINT fk_periode_ditutup_oleh FOREIGN KEY (ditutup_oleh) REFERENCES pengguna(id) ON DELETE SET NULL,
+  CONSTRAINT fk_periode_dibuka_ulang_oleh FOREIGN KEY (dibuka_ulang_oleh) REFERENCES pengguna(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE pengumuman (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  judul VARCHAR(60) NULL,
+  isi VARCHAR(280) NOT NULL,
+  tipe ENUM('info','penting') NOT NULL DEFAULT 'info',
+  tampil_mulai DATE NOT NULL,
+  tampil_sampai DATE NULL,
+  aktif TINYINT(1) NOT NULL DEFAULT 0,
+  dibuat_oleh INT NULL,
+  dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  diubah_oleh INT NULL,
+  diubah_pada DATETIME NULL,
+  KEY idx_pengumuman_aktif (aktif, tampil_mulai, tampil_sampai),
+  KEY idx_pengumuman_dibuat_oleh (dibuat_oleh),
+  KEY idx_pengumuman_diubah_oleh (diubah_oleh),
+  CONSTRAINT fk_pengumuman_dibuat_oleh FOREIGN KEY (dibuat_oleh) REFERENCES pengguna(id) ON DELETE SET NULL,
+  CONSTRAINT fk_pengumuman_diubah_oleh FOREIGN KEY (diubah_oleh) REFERENCES pengguna(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE riwayat_penugasan (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  karyawan_id INT NOT NULL,
+  jabatan_id INT NOT NULL,
+  regu_id INT NULL,
+  berlaku_mulai CHAR(7) NOT NULL,
+  dibuat_oleh INT NULL,
+  dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_riwayat_karyawan_berlaku (karyawan_id, berlaku_mulai),
+  KEY idx_riwayat_karyawan (karyawan_id, berlaku_mulai),
+  KEY idx_riwayat_jabatan (jabatan_id),
+  KEY idx_riwayat_regu (regu_id),
+  KEY idx_riwayat_dibuat_oleh (dibuat_oleh),
+  CONSTRAINT fk_riwayat_karyawan FOREIGN KEY (karyawan_id) REFERENCES karyawan(id),
+  CONSTRAINT fk_riwayat_jabatan FOREIGN KEY (jabatan_id) REFERENCES jabatan(id),
+  CONSTRAINT fk_riwayat_regu FOREIGN KEY (regu_id) REFERENCES regu(id),
+  CONSTRAINT fk_riwayat_dibuat_oleh FOREIGN KEY (dibuat_oleh) REFERENCES pengguna(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===== MASTER DATA =====
@@ -408,3 +483,32 @@ INSERT INTO kpi_realisasi (karyawan_id,indikator_id,tanggal,pembilang,penyebut,d
 ((SELECT id FROM karyawan WHERE nik='SI-030'), (SELECT i.id FROM kpi_indikator i JOIN karyawan k ON k.jabatan_id=i.jabatan_id WHERE k.nik='SI-030' AND i.kode='K2'), '2026-11-01', 36, NULL, (SELECT id FROM pengguna WHERE username='SI-030'), '2026-11-30 10:00:00'),
 ((SELECT id FROM karyawan WHERE nik='SI-030'), (SELECT i.id FROM kpi_indikator i JOIN karyawan k ON k.jabatan_id=i.jabatan_id WHERE k.nik='SI-030' AND i.kode='K3'), '2026-11-01', 4.3, NULL, (SELECT id FROM pengguna WHERE username='SI-030'), '2026-11-30 10:00:00'),
 ((SELECT id FROM karyawan WHERE nik='SI-030'), (SELECT i.id FROM kpi_indikator i JOIN karyawan k ON k.jabatan_id=i.jabatan_id WHERE k.nik='SI-030' AND i.kode='K5'), '2026-11-01', 1, NULL, (SELECT id FROM pengguna WHERE username='SI-030'), '2026-11-30 10:00:00');
+
+-- ===== PENGATURAN AWAL (design-system v0.5) =====
+INSERT INTO pengaturan (kunci, nilai, diubah_oleh, diubah_pada) VALUES
+('nama_rumah_makan', 'Rumah Makan Saung Injuk', (SELECT id FROM pengguna WHERE username = 'admin'), NOW()),
+('nama_cabang', 'Bojongsari', (SELECT id FROM pengguna WHERE username = 'admin'), NOW()),
+('alamat', 'Bojongsari, Cijeruk', (SELECT id FROM pengguna WHERE username = 'admin'), NOW()),
+('nomor_telepon', '', (SELECT id FROM pengguna WHERE username = 'admin'), NOW()),
+('periode_default', 'otomatis', (SELECT id FROM pengguna WHERE username = 'admin'), NOW()),
+('tenggat_input_hari', '3', (SELECT id FROM pengguna WHERE username = 'admin'), NOW()),
+('pengingat_tenggat_aktif', '1', (SELECT id FROM pengguna WHERE username = 'admin'), NOW()),
+('skala_nilai_utama', '100', (SELECT id FROM pengguna WHERE username = 'admin'), NOW()),
+('min_anggota_regu_tampil', '3', (SELECT id FROM pengguna WHERE username = 'admin'), NOW());
+
+-- ===== PERIODE AWAL DARI DATA REALISASI =====
+INSERT INTO periode (bulan, status)
+SELECT DISTINCT DATE_FORMAT(tanggal, '%Y-%m'), 'dibuka'
+FROM kpi_realisasi;
+
+-- ===== RIWAYAT PENUGASAN AWAL =====
+-- Penugasan awal berlaku mulai bulan data realisasi pertama agar nilai periode lama tidak berubah.
+INSERT INTO riwayat_penugasan (karyawan_id, jabatan_id, regu_id, berlaku_mulai, dibuat_oleh, dibuat_pada)
+SELECT
+  k.id,
+  k.jabatan_id,
+  k.regu_id,
+  COALESCE((SELECT DATE_FORMAT(MIN(r.tanggal), '%Y-%m') FROM kpi_realisasi r), DATE_FORMAT(CURDATE(), '%Y-%m')),
+  (SELECT id FROM pengguna WHERE username = 'admin'),
+  NOW()
+FROM karyawan k;

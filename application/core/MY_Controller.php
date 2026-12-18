@@ -27,6 +27,12 @@ class MY_Controller extends CI_Controller
 			redirect('login');
 		}
 
+		if ((int) $user['aktif'] !== 1) {
+			$this->session->sess_destroy();
+			$this->session->set_flashdata('error', 'Akun sudah dinonaktifkan. Hubungi admin.');
+			redirect('login');
+		}
+
 		if (!empty($user['karyawan_id']) && (int) $user['karyawan_aktif'] !== 1) {
 			$this->session->sess_destroy();
 			$this->session->set_flashdata('error', 'Akun karyawan sudah dinonaktifkan. Hubungi admin.');

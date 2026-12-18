@@ -1,92 +1,123 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>
-<div class="mb-6 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-	<div>
-		<h1 class="text-2xl font-bold tracking-tight text-slate-900">Dashboard Saya</h1>
-		<p class="text-sm text-slate-500">Nilai KPI pribadi dan tren beberapa periode terakhir.</p>
+<?php $skala_utama = skala_nilai_utama(); ?>
+<div class="page-header">
+	<div class="page-heading">
+		<h1 class="page-title">Dashboard Saya</h1>
+		<p class="page-subtitle">Nilai KPI pribadi dan tren beberapa periode terakhir.</p>
 	</div>
-	<form method="get" action="<?= site_url('dashboard') ?>" class="flex flex-col gap-2 sm:flex-row sm:items-end">
-		<div>
-			<label for="periode" class="block text-xs font-medium text-slate-500">Periode</label>
-			<select id="periode" name="periode" class="mt-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200">
+	<form method="get" action="<?= site_url('dashboard') ?>" class="filter-bar">
+		<div class="filter-field">
+			<label for="periode" class="filter-label">Periode</label>
+			<select id="periode" name="periode" class="form-select">
 				<?php foreach ($periode_options as $value => $label): ?>
 					<option value="<?= html_escape($value) ?>" <?= $value === $periode ? 'selected' : '' ?>><?= html_escape($label) ?></option>
 				<?php endforeach; ?>
 			</select>
 		</div>
-		<div>
-			<label for="tanggal" class="block text-xs font-medium text-slate-500">Tanggal (opsional)</label>
-			<input id="tanggal" name="tanggal" type="date" value="<?= html_escape($tanggal) ?>" max="<?= date('Y-m-d') ?>"
-				class="mt-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200">
+		<div class="filter-field">
+			<label for="tanggal" class="filter-label">Tanggal (opsional)</label>
+			<input id="tanggal" name="tanggal" type="date" value="<?= html_escape($tanggal) ?>" max="<?= date('Y-m-d') ?>" class="form-input">
 		</div>
-		<button type="submit" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-emerald-800">Tampilkan</button>
+		<button type="submit" class="btn btn-primary">Tampilkan</button>
 	</form>
 </div>
 
+<?php if (!empty($pengumuman)): ?>
+	<div class="pengumuman-wrap">
+		<?= pengumuman_alert(array(
+			'judul' => $pengumuman['judul'],
+			'isi' => $pengumuman['isi'],
+			'tipe' => $pengumuman['tipe'],
+		)) ?>
+	</div>
+<?php endif; ?>
+
 <?php if (!empty($tanggal)): ?>
-	<div class="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
-		Mode harian kumulatif sampai <strong><?= html_escape($tanggal) ?></strong>. Nilai bersifat <strong>Sementara</strong>.
-		Di awal bulan, nilai KPI komplain/selisih kas bisa terlihat terlalu bagus karena data belum mencakup sebulan penuh.
+	<div class="alert alert-info" style="margin-bottom:16px">
+		<?= ikon_svg('info') ?>
+		<p>Mode harian kumulatif sampai <strong><?= html_escape($tanggal) ?></strong>. Nilai bersifat <strong>Sementara</strong>. Di awal bulan, nilai KPI komplain/selisih kas bisa terlihat terlalu bagus karena data belum mencakup sebulan penuh.</p>
 	</div>
 <?php endif; ?>
 
 <?php if (!$hasil): ?>
-	<div class="rounded-2xl bg-white px-6 py-14 text-center shadow-sm ring-1 ring-slate-200">
-		<p class="text-lg font-semibold text-slate-800">Belum ada data periode ini</p>
-		<p class="mt-1 text-sm text-slate-500">Nilai akan muncul setelah Kepala Cabang menginput realisasi.</p>
+	<div class="card">
+		<?= empty_state(array(
+			'title' => 'Belum ada data periode ini',
+			'text' => 'Nilai akan muncul setelah Kepala Cabang menginput realisasi.',
+			'icon' => 'chart',
+		)) ?>
 	</div>
 <?php else: ?>
 	<?php $status = nilai_status_label($hasil, $periode); ?>
-	<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-		<div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-			<p class="text-sm font-medium text-slate-500">Nilai akhir</p>
-			<p class="mt-2 text-4xl font-bold text-emerald-700"><?= format_nilai($hasil['nilai_akhir']) ?></p>
-			<p class="mt-1 text-xs text-slate-500">Skala 1 - 5</p>
-		</div>
-		<div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-			<p class="text-sm font-medium text-slate-500">Skala 100</p>
-			<p class="mt-2 text-4xl font-bold text-slate-900"><?= format_nilai($hasil['nilai_skala_100']) ?></p>
-			<p class="mt-1 text-xs text-slate-500">Nilai akhir / 5 x 100</p>
-		</div>
-		<div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-			<p class="text-sm font-medium text-slate-500">Kategori</p>
-			<p class="mt-2">
-				<?php if ($hasil['kategori'] !== NULL): ?>
-					<span class="inline-flex rounded-full px-3 py-1 text-sm font-semibold ring-1 <?= kategori_class($hasil['kategori']) ?>"><?= html_escape($hasil['kategori']) ?></span>
+	<?php
+	$nilai_utama = nilai_utama_dari_hasil($hasil, $skala_utama);
+	$skala_pembanding = $skala_utama === 100 ? 5 : 100;
+	$nilai_pembanding = nilai_utama_dari_hasil($hasil, $skala_pembanding);
+	$min_anggota = min_anggota_regu_tampil();
+	?>
+	<div class="stat-grid">
+		<?php
+		echo stat_card(array(
+			'label' => 'Nilai akhir',
+			'value' => format_nilai($nilai_utama),
+			'accent' => 'primary',
+			'meta' => html_escape(skala_nilai_label($skala_utama)),
+			'icon' => 'chart',
+		));
+		echo stat_card(array(
+			'label' => skala_nilai_label($skala_pembanding),
+			'value' => format_nilai($nilai_pembanding),
+			'meta' => 'Tampilan pembanding',
+			'icon' => 'penilaian',
+		));
+		echo stat_card(array(
+			'label' => 'Kategori',
+			'value_html' => badge_kategori($hasil['kategori']),
+			'meta' => html_escape($status['label']),
+			'icon' => 'pengesahan',
+		));
+		echo stat_card(array(
+			'label' => 'Kelengkapan KPI',
+			'value' => (int) $hasil['jumlah_terisi'] . ' / ' . (int) $hasil['jumlah_indikator'],
+			'meta' => 'KPI yang sudah memiliki data',
+			'icon' => 'nilai',
+			'progress' => array('done' => (int) $hasil['jumlah_terisi'], 'total' => (int) $hasil['jumlah_indikator']),
+			'link' => site_url('penilaian/detail/' . (int) $user['karyawan_id'] . '?periode=' . rawurlencode($periode)),
+			'link_label' => 'Lihat rincian',
+		));
+		?>
+	</div>
+
+	<div class="detail-columns section">
+		<?= chart_card(array(
+			'id' => 'chartTrend',
+			'title' => 'Tren nilai akhir',
+			'subtitle' => 'Enam periode terakhir. Garis putus-putus adalah rata-rata.',
+		)) ?>
+		<div class="card">
+			<div class="card-header">
+				<div>
+					<h2 class="card-title">Rata-rata regu</h2>
+					<p class="card-subtitle">Hanya ditampilkan jika regu memiliki minimal <?= (int) $min_anggota ?> anggota aktif.</p>
+				</div>
+			</div>
+			<div class="card-body">
+				<?php if ($regu): ?>
+					<p class="stat-label"><?= html_escape($regu['nama']) ?></p>
+					<p class="stat-value is-primary"><?= format_nilai_utama_rata($regu['rata_rata']) ?></p>
+					<p class="stat-meta"><?= (int) $regu['jumlah_lengkap'] ?> dari <?= (int) $regu['jumlah_anggota'] ?> anggota lengkap</p>
 				<?php else: ?>
-					<span class="text-slate-400">-</span>
+					<p class="empty-text">Rata-rata regu belum dapat ditampilkan untuk periode ini.</p>
 				<?php endif; ?>
-			</p>
-			<p class="mt-2 text-xs text-slate-500"><?= html_escape($status['label']) ?></p>
-		</div>
-		<div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-			<p class="text-sm font-medium text-slate-500">Kelengkapan KPI</p>
-			<p class="mt-2 text-2xl font-bold text-slate-900"><?= (int) $hasil['jumlah_terisi'] ?> / <?= (int) $hasil['jumlah_indikator'] ?></p>
-			<p class="mt-1 text-xs text-slate-500">KPI yang sudah memiliki data</p>
-			<a href="<?= site_url('penilaian/detail/' . (int) $user['karyawan_id'] . '?periode=' . rawurlencode($periode)) ?>" class="mt-3 inline-flex text-sm font-semibold text-emerald-700 hover:text-emerald-800">Lihat rincian &rarr;</a>
+				<p class="note" style="margin-top:16px">Nilai karyawan lain tidak pernah ditampilkan. Anda hanya dapat melihat nilai sendiri dan rata-rata regu.</p>
+			</div>
 		</div>
 	</div>
 
-	<div class="mt-6 grid gap-4 lg:grid-cols-3">
-		<div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 lg:col-span-2">
-			<h2 class="font-semibold text-slate-900">Tren nilai akhir</h2>
-			<div class="chart-wrap mt-4 h-72"><canvas id="chartTrend"></canvas></div>
-		</div>
-		<div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-			<h2 class="font-semibold text-slate-900">Rata-rata regu</h2>
-			<?php if ($regu): ?>
-				<p class="mt-3 text-3xl font-bold text-emerald-700"><?= format_nilai($regu['rata_rata']) ?></p>
-				<p class="mt-1 text-sm text-slate-600"><?= html_escape($regu['nama']) ?></p>
-				<p class="mt-1 text-xs text-slate-500"><?= (int) $regu['jumlah_lengkap'] ?> dari <?= (int) $regu['jumlah_anggota'] ?> anggota lengkap</p>
-			<?php else: ?>
-				<p class="mt-3 text-sm text-slate-500">Tidak ditampilkan. Rata-rata regu hanya ditampilkan jika regu memiliki minimal 3 anggota aktif.</p>
-			<?php endif; ?>
-			<p class="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">Nilai karyawan lain tidak pernah ditampilkan. Anda hanya dapat melihat nilai sendiri dan rata-rata regu.</p>
-		</div>
-	</div>
-
-	<?php if ($periode === periode_default()): ?>
-		<div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-			Nilai bulan berjalan masih <strong>Sementara</strong> dan dapat berubah sampai data bulan ini lengkap.
+	<?php if ($periode === periode_berjalan()): ?>
+		<div class="alert alert-warning section">
+			<?= ikon_svg('warning') ?>
+			<p>Nilai bulan berjalan masih <strong>Sementara</strong> dan dapat berubah sampai data bulan ini lengkap.</p>
 		</div>
 	<?php endif; ?>
 <?php endif; ?>
@@ -96,15 +127,64 @@
 	(function () {
 		if (typeof Chart === 'undefined') {
 			document.querySelectorAll('.chart-wrap').forEach(function (el) {
-				el.innerHTML = '<p class="flex h-full items-center justify-center rounded-xl bg-slate-50 px-4 text-center text-sm text-slate-500">Grafik tidak dapat dimuat.</p>';
+				el.innerHTML = '<p class="chart-fallback">Grafik tidak dapat dimuat.</p>';
 			});
 			return;
 		}
 		var dataTrend = <?= $trend_json ?>;
-		new Chart(document.getElementById('chartTrend'), {
+		var skalaMax = <?= (int) $skala_utama ?>;
+		var skalaStep = skalaMax === 100 ? 20 : 1;
+		var primary = '#4F6EF7';
+		var muted = '#9CA3AF';
+		var valid = dataTrend.nilai.filter(function (v) { return v !== null; });
+		var avg = valid.length ? valid.reduce(function (a, b) { return a + Number(b); }, 0) / valid.length : null;
+
+		Chart.defaults.font.family = 'Inter, ui-sans-serif, system-ui, sans-serif';
+		Chart.defaults.font.size = 11;
+		Chart.defaults.color = '#6B7280';
+
+		var elTrend = document.getElementById('chartTrend');
+		if (!elTrend) return;
+
+		new Chart(elTrend, {
 			type: 'line',
-			data: { labels: dataTrend.labels, datasets: [{ data: dataTrend.nilai, borderColor: '#047857', backgroundColor: 'rgba(16,185,129,.15)', fill: true, tension: .3, pointRadius: 3, spanGaps: false }] },
-			options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 5, ticks: { stepSize: 1 } } } }
+			data: {
+				labels: dataTrend.labels,
+				datasets: [
+					{
+						label: 'Nilai akhir',
+						data: dataTrend.nilai,
+						borderColor: primary,
+						backgroundColor: 'rgba(79, 110, 247, 0.12)',
+						fill: true,
+						tension: 0.3,
+						pointRadius: 3,
+						pointBackgroundColor: primary,
+						spanGaps: false
+					},
+					{
+						label: 'Rata-rata',
+						data: dataTrend.nilai.map(function () { return avg; }),
+						borderColor: muted,
+						borderDash: [4, 4],
+						borderWidth: 1.5,
+						pointRadius: 0,
+						fill: false
+					}
+				]
+			},
+			options: {
+				responsive: true,
+				maintainAspectRatio: false,
+				plugins: {
+					legend: { display: false },
+					tooltip: { backgroundColor: '#111827', titleColor: '#FFFFFF', bodyColor: '#E5E7EB', padding: 10, cornerRadius: 8, displayColors: false }
+				},
+				scales: {
+					x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+					y: { beginAtZero: true, max: skalaMax, ticks: { stepSize: skalaStep }, grid: { color: '#F3F4F6', drawBorder: false } }
+				}
+			}
 		});
 	})();
 </script>

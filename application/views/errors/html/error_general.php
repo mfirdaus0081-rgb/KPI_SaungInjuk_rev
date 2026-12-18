@@ -1,5 +1,10 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
+
+if (isset($status_code) && (int) $status_code === 403) {
+	include __DIR__ . DIRECTORY_SEPARATOR . 'error_403.php';
+	return;
+}
 ?><!DOCTYPE html>
 <html lang="en">
 <head>

@@ -41,7 +41,10 @@ class Auth extends CI_Controller
 					$user = $this->pengguna_model->get_by_username($username);
 					$valid = $user && password_verify($password, $user['password_hash']);
 
-					if ($valid && !empty($user['karyawan_id']) && (int) $user['karyawan_aktif'] !== 1) {
+					if ($valid && (int) $user['aktif'] !== 1) {
+						$valid = FALSE;
+						$data['error'] = 'Akun sudah dinonaktifkan. Hubungi admin.';
+					} elseif ($valid && !empty($user['karyawan_id']) && (int) $user['karyawan_aktif'] !== 1) {
 						$valid = FALSE;
 						$data['error'] = 'Akun karyawan sudah dinonaktifkan. Hubungi admin.';
 					}

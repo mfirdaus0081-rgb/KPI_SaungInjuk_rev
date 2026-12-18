@@ -10,6 +10,8 @@ class Dashboard extends MY_Controller
 		$this->load->model('Indikator_model', 'indikator_model');
 		$this->load->model('Realisasi_model', 'realisasi_model');
 		$this->load->model('Pengesahan_model', 'pengesahan_model');
+		$this->load->model('Periode_model', 'periode_model');
+		$this->load->model('Pengumuman_model', 'pengumuman_model');
 	}
 
 	public function index()
@@ -24,11 +26,6 @@ class Dashboard extends MY_Controller
 			$tanggal = NULL;
 		}
 
-		if ($this->role === 'admin') {
-			$this->dashboardAdmin();
-			return;
-		}
-
 		$hasil = $this->hitung($periode, $tanggal);
 
 		if ($this->role === 'karyawan') {
@@ -39,17 +36,22 @@ class Dashboard extends MY_Controller
 		$this->dashboardManajemen($periode, $tanggal, $hasil);
 	}
 
-	private function dashboardAdmin()
+	public function tutupPengingat()
 	{
-		$data = array(
-			'judul' => 'Dashboard Admin - KPI Saung Injuk',
-			'per_jabatan' => $this->karyawan_model->count_per_jabatan(),
-			'total_aktif' => $this->karyawan_model->count_total(TRUE),
-			'total_nonaktif' => $this->karyawan_model->count_total(FALSE),
-			'flash_success' => $this->session->flashdata('success'),
-			'flash_error' => $this->session->flashdata('error'),
-		);
-		$this->render('dashboard/admin', $data);
+		$this->require_role('kepala_cabang');
+		if ($this->input->method() !== 'post') {
+			show_error('Metode tidak diizinkan.', 405, 'Metode tidak diizinkan');
+		}
+		$periode = trim((string) $this->input->post('periode', TRUE));
+		if (periode_valid($periode)) {
+			$ditutup = $this->session->userdata('pengingat_ditutup');
+			if (!is_array($ditutup)) {
+				$ditutup = array();
+			}
+			$ditutup[$periode] = TRUE;
+			$this->session->set_userdata('pengingat_ditutup', $ditutup);
+		}
+		redirect('dashboard');
 	}
 
 	private function dashboardManajemen($periode, $tanggal, $hasil)
@@ -60,17 +62,26 @@ class Dashboard extends MY_Controller
 			$karyawanChart[] = array(
 				'nama' => $row['karyawan']['nama'],
 				'nik' => $row['karyawan']['nik'],
-				'nilai' => $row['nilai_akhir'],
+				'nilai' => nilai_utama_dari_hasil($row),
 			);
 		}
 
 		$reguChart = array();
 		foreach ($hasil['regu'] as $row) {
-			$reguChart[] = array('nama' => $row['nama'], 'nilai' => $row['rata_rata'], 'lengkap' => $row['jumlah_lengkap'], 'anggota' => $row['jumlah_anggota']);
+			$reguChart[] = array('nama' => $row['nama'], 'nilai' => nilai_utama_dari_rata($row['rata_rata']), 'lengkap' => $row['jumlah_lengkap'], 'anggota' => $row['jumlah_anggota']);
 		}
 		$jabatanChart = array();
 		foreach ($hasil['jabatan'] as $row) {
-			$jabatanChart[] = array('nama' => $row['nama'], 'nilai' => $row['rata_rata'], 'lengkap' => $row['jumlah_lengkap'], 'anggota' => $row['jumlah_anggota']);
+			$jabatanChart[] = array('nama' => $row['nama'], 'nilai' => nilai_utama_dari_rata($row['rata_rata']), 'lengkap' => $row['jumlah_lengkap'], 'anggota' => $row['jumlah_anggota']);
+		}
+
+		$pengingat = NULL;
+		if ($this->role === 'kepala_cabang') {
+			$info = $this->periode_model->info_pengingat();
+			$ditutup = $this->session->userdata('pengingat_ditutup');
+			if ($info && (!is_array($ditutup) || empty($ditutup[$info['periode']]))) {
+				$pengingat = $info;
+			}
 		}
 
 		$data = array(
@@ -84,6 +95,8 @@ class Dashboard extends MY_Controller
 			'jabatan_chart' => $jabatanChart,
 			'trend_chart' => $trend,
 			'pengesahan_kc' => $this->pengesahanKc($periode),
+			'pengingat' => $pengingat,
+			'pengumuman' => $this->pengumuman_model->get_aktif_hari_ini(),
 			'flash_success' => $this->session->flashdata('success'),
 			'flash_error' => $this->session->flashdata('error'),
 		);
@@ -101,8 +114,8 @@ class Dashboard extends MY_Controller
 		$regu = NULL;
 		if ($sendiri && !empty($sendiri['karyawan']['regu_id']) && isset($hasil['regu'][$sendiri['karyawan']['regu_id']])) {
 			$regu = $hasil['regu'][$sendiri['karyawan']['regu_id']];
-			// Privasi: rata-rata regu hanya untuk regu dengan minimal 3 anggota aktif.
-			if ($regu['jumlah_anggota'] < 3) {
+			// Privasi: rata-rata regu hanya tampil bila memenuhi batas minimal anggota aktif.
+			if ($regu['jumlah_anggota'] < min_anggota_regu_tampil()) {
 				$regu = NULL;
 			}
 		}
@@ -112,7 +125,7 @@ class Dashboard extends MY_Controller
 			$p = periode_shift($periode, -$i);
 			$h = $this->hitung($p, NULL);
 			$trend['labels'][] = periode_label($p);
-			$trend['nilai'][] = isset($h['karyawan'][$karyawan_id]) ? $h['karyawan'][$karyawan_id]['nilai_akhir'] : NULL;
+			$trend['nilai'][] = isset($h['karyawan'][$karyawan_id]) ? nilai_utama_dari_hasil($h['karyawan'][$karyawan_id]) : NULL;
 		}
 
 		$data = array(
@@ -123,6 +136,7 @@ class Dashboard extends MY_Controller
 			'hasil' => $sendiri,
 			'regu' => $regu,
 			'trend_json' => json_aman($trend),
+			'pengumuman' => $this->pengumuman_model->get_aktif_hari_ini(),
 			'flash_success' => $this->session->flashdata('success'),
 			'flash_error' => $this->session->flashdata('error'),
 		);
@@ -145,7 +159,7 @@ class Dashboard extends MY_Controller
 			$p = periode_shift($periode, -$i);
 			$h = $this->hitung($p, NULL);
 			$labels[] = periode_label($p);
-			$nilai[] = isset($h['cabang'][0]) ? $h['cabang'][0]['rata_rata'] : NULL;
+			$nilai[] = isset($h['cabang'][0]) ? nilai_utama_dari_rata($h['cabang'][0]['rata_rata']) : NULL;
 		}
 		return array('labels' => $labels, 'nilai' => $nilai);
 	}
